@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf9f6"><title>Atelier Cube · Rubik’s Cube 2×2×2</title>
+  <meta name="description" content="Jouez au Rubik’s Cube 2×2×2 en 3D, au toucher, à la souris ou au clavier.">
+  <link rel="icon" href="./cube.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 0 1 4.8.9c0 1.8-2.4 2-2.4 3.8m0 2.7v.1"/></symbol>
+  <symbol id="icon-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c5.8 0 7.8 12 13.6 12H21m-4-4 4 4-4 4M3 18h2c2.4 0 4.4-2.3 6-5m2.3-4.2C15 6.6 16.5 6 18.6 6H21m-4-4 4 4-4 4"/></symbol>
+  <symbol id="icon-cw" viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0 .1 6M20 4v5h-5"/></symbol>
+  <symbol id="icon-ccw" viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1-.1 6M4 4v5h5"/></symbol>
+  <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m9 5-5 5 5 5M4 10h10a6 6 0 0 1 0 12" transform="translate(0 -2)"/></symbol>
+  <symbol id="icon-center" viewBox="0 0 24 24"><path d="M8 3H4v4m12-4h4v4M4 17v4h4m12-4v4h-4"/><path d="m8 10 4-2.4 4 2.4v4l-4 2.4-4-2.4z"/></symbol>
+  <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
+  <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="14" r="7.8"/><path d="M12 14V9m-2.5-7h5M12 3v3m5.8 1.5 1.5-1.5"/></symbol>
+  <symbol id="icon-moves" viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="11" rx="2"/><path d="M10 18v1a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></symbol>
+  <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.8 7M3 5v6h6m3-4v5l3 2"/></symbol>
+  <symbol id="icon-hand" viewBox="0 0 24 24"><path d="M8 13V7.5a1.4 1.4 0 0 1 2.8 0v4-6a1.4 1.4 0 0 1 2.8 0v6-4.7a1.4 1.4 0 0 1 2.8 0v5-2.5a1.4 1.4 0 0 1 2.8 0v5.2c0 4.2-2.4 6.5-6.3 6.5-2.5 0-4.1-.9-5.8-3.4l-3-4.3a1.6 1.6 0 0 1 2.4-2z"/></symbol>
+  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<header><div class="wrap topbar"><div class="brand"><img src="./cube.svg" width="33" height="36" alt="">Atelier Cube</div><button class="guide" id="guide"><svg><use href="#icon-help"/></svg>Guide de jeu</button></div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><div class="titleline"><h1>Rubik’s Cube</h1><span class="size-badge">2×2×2</span></div><p>Retrouvez une couleur unie sur chacune des six faces.</p></div>
+    <div class="stats"><div class="stat"><span><svg><use href="#icon-clock"/></svg>Temps</span><output id="timer" aria-live="off">00:00</output></div><div class="stat"><span><svg><use href="#icon-moves"/></svg>Coups</span><output id="count" aria-live="off">0</output></div></div>
+  </div>
+  <div class="play-layout">
+    <section class="stage" aria-label="Espace de jeu">
+      <canvas id="board" tabindex="0" aria-label="Cube en trois dimensions. Le décor indique les couleurs des six faces du cube résolu. À chaque sommet, le repère est entièrement doré si la pièce est bien placée et bien orientée, entièrement argenté si elle est bien placée mais tournée. Si la pièce est ailleurs, seules les trois facettes extérieures portent les couleurs attendues. Une flèche indique le sens de sa torsion. Maintenez un repère pour localiser sa pièce, ou une pièce pour faire pulser son repère de destination. Glissez une rangée pour la tourner, ou utilisez les boutons de face. Les flèches du clavier orientent la vue."></canvas>
+      <div class="stage-top"><div class="state-group"><span id="status" class="status" role="status">Prêt à jouer</span><span id="mix-progress" hidden></span></div><button class="view-btn" id="view" aria-label="Recentrer la vue" title="Recentrer la vue"><svg><use href="#icon-center"/></svg></button></div>
+      <span class="stage-hint"><svg><use href="#icon-hand"/></svg>Glisser pour pivoter · Maintenir une pièce ou un repère</span>
+    </section>
+    <section class="controls card" aria-labelledby="cmd-title">
+      <h2 id="cmd-title"><span class="icon-tile"><svg><use href="#icon-sliders"/></svg></span>Commandes</h2>
+      <button class="primary" id="mix"><svg><use href="#icon-shuffle"/></svg>Mélanger le cube</button>
+      <div class="sequences" role="group" aria-label="Séquences de rotations">
+        <button data-power="1" title="Exécuter U F′ L′">T = U F′ L′</button>
+        <button data-power="5" title="Répéter U F′ L′ cinq fois">T⁵</button>
+        <button data-power="15" title="Répéter U F′ L′ quinze fois">T¹⁵</button>
+      </div>
+      <div class="face-section"><h3>Tourner une face</h3>
+        <div class="direction" role="group" aria-label="Sens de rotation"><button id="forward" aria-pressed="true"><svg><use href="#icon-cw"/></svg>Horaire</button><button id="reverse" aria-pressed="false"><svg><use href="#icon-ccw"/></svg>Inverse</button></div>
+        <div id="face-grid" class="face-grid"><button id="flip" class="flip-cube" type="button" aria-pressed="false">Retourner le cube</button></div>
+      </div>
+      <div class="secondary-row"><button id="undo" disabled><svg><use href="#icon-undo"/></svg>Annuler</button><button id="reset"><svg><use href="#icon-ccw"/></svg>Réinitialiser</button></div>
+    </section>
+  </div>
+  <section class="history card" aria-labelledby="hist-title"><div class="history-head"><span class="history-icon"><svg><use href="#icon-history"/></svg></span><h2 id="hist-title">Historique</h2></div><div id="history" class="history-list" tabindex="0" aria-label="Coups joués">Aucun coup joué</div></section>
+</main>
+<dialog id="help-dialog"><div class="dialog-head"><h2>Guide de jeu</h2><button class="close" aria-label="Fermer"><svg><use href="#icon-close"/></svg></button></div><p>Appuyez sur <b>Mélanger le cube</b>, puis retrouvez une couleur unie sur chacune des six faces. Le chronomètre démarre à votre premier coup.</p><h3>Repères de départ</h3><p>Dans la vue de départ, le mur rouge à gauche correspond à B et le mur bleu à droite à R. Leurs murs opposés sont orange (F) et vert (L). Le sol est blanc (D) et le plafond jaune (U). Le coin rouge-blanc-bleu du cube résolu se trouve en BDR. Lorsque la pièce attendue est ailleurs, les trois facettes extérieures du repère indiquent ses couleurs et les trois facettes intérieures sont sombres. Quand la pièce est au bon sommet, le repère devient entièrement <b>doré</b> si elle est bien orientée, ou entièrement <b>argenté</b> si elle est tournée. Autour du repère argenté, la flèche suit la torsion de 120° autour de la diagonale. Elle va de la direction attendue de l’autocollant jaune ou blanc à sa direction actuelle.</p><h3>Associer une pièce à son repère</h3><p>Maintenez le doigt ou le bouton de la souris sur un petit repère. La pièce attendue à ce sommet pulse là où elle se trouve, même si sa couche est masquée. Les autres pièces visibles deviennent translucides. Inversement, maintenez une pièce immobile pour faire pulser le repère du sommet où elle doit aller, même à l’arrière du cube. Relâchez pour retrouver la vue précédente.</p><h3>Masquer une couche</h3><p>Appuyez sur <b>Cacher</b> sous une face pour masquer les quatre pièces de cette couche. <b>Montrer</b> les réaffiche. En masquant deux couches opposées, vous pouvez observer les huit repères seuls.</p><h3>Au doigt ou à la souris</h3><p>Glissez une rangée du cube pour la tourner d’un quart de tour. Glissez sur le décor pour regarder le cube sous un autre angle.</p><h3>Avec les commandes</h3><p>Choisissez <b>Horaire</b> ou <b>Inverse</b>, puis une face. Le sens se lit en regardant cette face de face. Les boutons L, F, R et B suivent votre position autour du cube. Leur couleur indique la face commandée dans le repère du cube résolu. U reste côté plafond et D côté sol, même en vue plongeante. <b>Retourner le cube</b> effectue un demi-tour autour de l’axe des faces verte et bleue. Le blanc de départ passe en U et le jaune en D. Appuyez de nouveau pour retrouver l’orientation initiale. L’historique note les coups dans le repère de départ.</p><h3>Séquences</h3><p>T enchaîne U, F′ puis L′. T⁵ et T¹⁵ répètent ces trois coups cinq ou quinze fois. La séquence utilise votre orientation au moment de l’appui. Vous pouvez tourner autour du cube pendant son exécution. Dans T⁵ et T¹⁵, chaque quart de tour est deux fois plus rapide que dans T. T¹⁵ dure donc trois fois aussi longtemps que T⁵. Chaque appui ajoute un coup à l’historique. Annuler inverse tout le mouvement indiqué en dernier.</p><h3>Au clavier</h3><p>Les touches <kbd>U</kbd>, <kbd>R</kbd>, <kbd>F</kbd>, <kbd>D</kbd>, <kbd>L</kbd> et <kbd>B</kbd> suivent les mêmes directions que les boutons. Maintenez <kbd>Maj</kbd> pour inverser le sens sélectionné. Les flèches orientent la vue.</p><button class="primary dialog-end">Jouer</button></dialog>
+<dialog id="reset-dialog"><div class="dialog-head"><h2>Réinitialiser le cube&nbsp;?</h2><button class="close" aria-label="Fermer"><svg><use href="#icon-close"/></svg></button></div><p>Le cube retrouvera ses six faces unies. Le temps et l’historique de cette partie seront effacés.</p><div class="dialog-actions"><button class="plain dialog-end">Continuer la partie</button><button class="primary" id="confirm-reset">Réinitialiser</button></div></dialog>
+<script type="module" src="./app.js"></script>
+</body></html>
