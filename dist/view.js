@@ -1,22 +1,13 @@
-import {faces,fresh,belongsAt,cornerTwistAtHome,add,mul,dot,cross,rotate} from './cube.js';
+import {add,mul,dot,cross,rotate} from './geometry.js';
+import {tint,roundPath} from './canvas.js';
+import {faces,fresh,belongsAt,cornerTwistAtHome,readMove,moveName} from './cube.js';
 
 const all=Object.entries(faces), X=[1,0,0], Y=[0,1,0];
 const norm=v=>mul(v,1/Math.hypot(...v));
-const tint=(hex,k)=>{const s=parseInt(hex.slice(1),16); return 'rgb('+[s>>16,(s>>8)&255,s&255].map(n=>Math.min(255,Math.round(n*k))).join(',')+')';};
 const axes=[X,Y,[0,0,1]], light=norm([-.22,.91,.36]);
 function plasticFill(kind,lit){
   const gray=Math.round((kind==='edge'?40:31)+lit*15);
   return 'rgb('+[gray,gray,gray+5].join(',')+')';
-}
-function roundPath(points,fraction){
-  const path=new Path2D(),between=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-  points.forEach((p,i)=>{
-    const prev=points[(i+points.length-1)%points.length],next=points[(i+1)%points.length];
-    const a=between(p,prev,fraction),b=between(p,next,fraction);
-    if(i===0)path.moveTo(...a);else path.lineTo(...a);
-    path.quadraticCurveTo(...p,...b);
-  });
-  path.closePath();return path;
 }
 const h=.494,edge=.443;
 function makeShell(){
@@ -90,13 +81,13 @@ function clipLayer(points,n,crossings,offset=0){
   }
   return result;
 }
-function cutMovingPiece(polygons,cuts){
+function cutMovingPiece(polygons,cuts,offset){
   for(const n of cuts){
     const crossings=[],kept=[];
     for(const polygon of polygons){
-      const vertices=clipLayer(polygon.vertices,n,crossings);
+      const vertices=clipLayer(polygon.vertices,n,crossings,offset);
       if(vertices.length<3)continue;
-      kept.push({...polygon,vertices,decal:polygon.decal && clipLayer(polygon.decal,n)});
+      kept.push({...polygon,vertices,decal:polygon.decal && clipLayer(polygon.decal,n,undefined,offset)});
     }
     if(crossings.length>=3){
       const center=mul(crossings.reduce(add),1/crossings.length);
@@ -161,7 +152,8 @@ function observerFrame(yaw,current){
   return horizontalFrames[(quadrant%4+4)%4];
 }
 export class CubeView{
-  constructor(canvas,onTurn,onFrameChange,flipped=false){
+  constructor(canvas,onTurn,onFrameChange,flipped=false,size=2){
+    this.size=size;
     this.flipped=flipped;this.flipAngle=flipped?Math.PI:0;
     this.headingFrame=initialFrame;
     this.onFrameChange=onFrameChange;this.controlFrame=flipped?flippedFrames[0]:initialFrame;
@@ -348,7 +340,7 @@ export class CubeView{
     this.drawRoom(ctx);
     // Leave room around the extreme corners for their larger markers at every camera angle.
     this.scale=Math.min(this.scale,hgt*.235);
-    let pose=this.state,animationAxis=null,angle=0;
+    let pose=this.state,motion=null,angle=0;
     if(this.animation){
       const a=this.animation,elapsed=performance.now()-a.start;
       if(elapsed<a.duration){
@@ -361,13 +353,14 @@ export class CubeView{
           pose=a.steps[index+1]?.before??this.state;
         }else{
           pose=step.before;
-          animationAxis=faces[step.move[0]].n;
-          angle=(step.move.length===1?-1:1)*Math.PI/2*(progress*progress*(3-2*progress));
+          motion=readMove(step.move,this.size);
+          angle=(motion.inverse?1:-1)*Math.PI/2*(progress*progress*(3-2*progress));
         }
       }else{this.animation=null;a.complete();}
     }
     const surfaces=[],occluders=[],cuts=Array.from(this.hiddenFaces,f=>faces[f].n);
-    const allLayersHidden=cuts.some(n=>cuts.some(other=>dot(n,other)===-1));
+    const allLayersHidden=this.size===2 && cuts.some(n=>cuts.some(other=>dot(n,other)===-1));
+    const pieceWidth=2/this.size;
     const hold=this.drag?.marker;
     const pulse=(hold || this.drag?.destination) && !this.drag.reducedMotion;
     const wave=pulse?Math.sin((performance.now()-this.drag.started)*2*Math.PI/1100):0;
@@ -375,18 +368,19 @@ export class CubeView{
     this.pick=[];
     for(const piece of pose){
       const candidate=hold && belongsAt(piece,hold.center);
-      const rotating=animationAxis&&dot(piece.p,animationAxis)===1;
-      if(!candidate && (allLayersHidden || (!rotating && cuts.some(n=>dot(piece.p,n)>0))))continue;
+      const rotating=motion && dot(piece.p,motion.axis)===motion.layer;
+      if(!candidate && (allLayersHidden || (!rotating && cuts.some(n=>dot(piece.p,n)===1))))continue;
       const alpha=hold && !candidate ? .08 : 1;
-      const transform=v=>rotating?rotate(v,animationAxis,angle):v;
-      const c=mul(piece.p,.5),position=v=>transform(add(c,candidate?mul(v,revealScale):v));
+      const transform=v=>rotating?rotate(v,motion.axis,angle):v;
+      const c=mul(piece.p,1-pieceWidth/2);
+      const position=v=>transform(add(c,mul(v,pieceWidth*(candidate?revealScale:1))));
       const colors=Object.fromEntries(Object.entries(piece.stickers).map(([f,n])=>[n.join(','),f]));
       let polygons=shell.map(shape=>{
         const f=shape.decal && colors[shape.n.join(',')];
         return {n:transform(shape.n),vertices:shape.vertices.map(position),kind:shape.kind,
           f,decal:f && shape.decal.map(position)};
       });
-      if(!candidate && rotating && cuts.length)polygons=cutMovingPiece(polygons,cuts);
+      if(!candidate && rotating && cuts.length)polygons=cutMovingPiece(polygons,cuts,1-pieceWidth);
       for(const shape of polygons){
         const {n,vertices:world,f}=shape,mid=mul(world.reduce(add),1/world.length);
         if(dot(n,add(mul(this.eye,cameraDistance),mul(mid,-1)))<=0)continue;
@@ -411,7 +405,7 @@ export class CubeView{
       this.pick.push({path:s.path,hit:s.hit,piece:s.piece});
     }
     ctx.globalAlpha=1;
-    this.drawCornerMarkers(ctx,occluders,pose,angle===0?null:animationAxis,1.4+.22*wave);
+    this.drawCornerMarkers(ctx,occluders,pose,angle!==0 && motion?.depth===1?motion.axis:null,1.4+.22*wave);
     this.axisWidget(ctx,w,hgt);
     if(this.animation || this.flipMotion || pulse)this.frame=requestAnimationFrame(()=>this.draw());
   }
@@ -444,7 +438,7 @@ export class CubeView{
     if(drag.marker){
       drag.started=performance.now();
       this.draw();
-    }else if(drag.piece){
+    }else if(drag.piece && Object.keys(drag.piece.stickers).length===3){
       drag.holdTimer=setTimeout(()=>{
         drag.destination=cornerMarkers.find(marker=>belongsAt(drag.piece,marker.center));
         drag.started=performance.now();
@@ -465,10 +459,15 @@ export class CubeView{
     if(!g.hit){this.orbit((x-g.px)*.009,(y-g.py)*.009);g.px=x;g.py=y;return;}
     let best=-Infinity,choice=null;
     for(const [f,{n}] of all){
-      if(dot(n,g.hit.n)!==0||dot(n,g.hit.p)!==1)continue;
+      const layer=dot(n,g.hit.p);
+      if(dot(n,g.hit.n)!==0||layer<0)continue;
       const a=this.project(g.hit.mid),b=this.project(rotate(g.hit.mid,n,-.025));
       const vx=b[0]-a[0],vy=b[1]-a[1],score=(dx*vx+dy*vy)/(Math.hypot(vx,vy)||1);
-      if(Math.abs(score)>best){best=Math.abs(score);choice=score>=0?f:f+"'";}
+      if(Math.abs(score)>best){
+        best=Math.abs(score);
+        const depth=1+Math.round((1-layer)*(this.size-1)/2);
+        choice=moveName(f,depth,score<0);
+      }
     }
     if(choice){g.turned=true;this.onTurn(choice);}
   }

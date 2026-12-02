@@ -1,11 +1,32 @@
-import {faces,fresh,turn,opposite,solved,scramble} from './cube.js';
+import * as cube from './cube.js';
+import {opposite,scrambleLength} from './moves.js';
 import {CubeView} from './view.js';
+import {PolyhedronView} from './polyhedron-view.js';
+import {mountGame} from './game-ui.js';
+import {series} from './models.js';
 
 const el=id=>document.getElementById(id);
-const storageKey='atelier-cube.game.v1';
+const gameRoot=el('game');
+const size=Number(gameRoot.dataset.size);
+const family=series.find(group=>group.id===(gameRoot.dataset.family??'cubic'));
+const model=family.models.find(entry=>entry.size===size);
+const puzzle=family.Puzzle?new family.Puzzle(size):null;
+const cubic=!puzzle;
+const vertexTurns=puzzle && !puzzle.shape.faceTurns;
+const solid=cubic?'Cube':model.name;
+mountGame(gameRoot,model,family.id,puzzle);
+const storageKey=model.slug==='2x2x2'?'atelier-cube.game.v1':`atelier-cube.${model.slug}.game.v1`;
+const {readMove,moveName,scramble}=puzzle?.rules??cube;
+const fresh=()=>puzzle?puzzle.fresh():cube.fresh(size);
+const turn=(state,move)=>puzzle?puzzle.turn(state,move):cube.turn(state,move,size);
+const solved=state=>puzzle?puzzle.solved(state):cube.solved(state);
+const controls=puzzle?Object.fromEntries(puzzle.shape.axes.map(a=>[a.key,a])):cube.faces;
+const depthPicker=el('layer-depth');
+const initialDepth=depthPicker?.value;
+const selectedDepth=()=>Number(depthPicker?.value??1);
 const powerLabels={1:'T',5:'T⁵',15:'T¹⁵'};
-const plainMove=m=>typeof m==='string' && /^[URFDLB]'?$/.test(m);
-const validPower=p=>[1,5,15].includes(p);
+const plainMove=m=>readMove(m,size)!==null;
+const validPower=p=>cubic && [1,5,15].includes(p);
 const powerEntry=e=>e && validPower(e.power) && Array.isArray(e.word) && e.word.length===3 && e.word.every(plainMove);
 const movesOf=e=>typeof e==='string'?[e]:Array.from({length:e.power},()=>e.word).flat();
 const inverseMoves=moves=>[...moves].reverse().map(opposite);
@@ -40,17 +61,18 @@ function restore(){
       g.pending=[];
     }
     delete g.power;
-    if(g.pending.length>18)return blank();
+    if(g.pending.length>scrambleLength)return blank();
     if(g.motion && (!powerEntry(g.motion.entry) || typeof g.motion.undo!=='boolean' ||
        !Number.isFinite(g.motion.start) || ![660,1080,1100,1800,1980,3240,powerDuration(g.motion.entry.power,true),powerDuration(g.motion.entry.power,false)].includes(g.motion.duration) || g.pending.length))return blank();
     return g;
   }catch{return blank();}
 }
-const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify({...game,hiddenFaces:[...view.hiddenFaces],flipped:view.flipped}));}catch{}};
+const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(puzzle?game:{...game,hiddenFaces:[...view.hiddenFaces],flipped:view.flipped}));}catch{}};
 let game=restore(),state=[...game.base,...game.history.flatMap(movesOf)].reduce(turn,fresh()),reverse=false;
 let playback=null;
-const view=new CubeView(el('board'),play,updateFaceButtons,game.flipped===true);
-if(Array.isArray(game.hiddenFaces))view.hiddenFaces=new Set(game.hiddenFaces.filter(f=>Object.hasOwn(faces,f)));
+const view=puzzle?new PolyhedronView(el('board'),puzzle,key=>playControl(key,reverse)):
+  new CubeView(el('board'),play,updateFaceButtons,game.flipped===true,size);
+if(cubic && Array.isArray(game.hiddenFaces))view.hiddenFaces=new Set(game.hiddenFaces.filter(f=>Object.hasOwn(controls,f)));
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function formatTime(){
   const elapsed=game.started?Math.max(0,Math.floor(((game.finished||Date.now())-game.started)/1000)):0;
@@ -59,7 +81,7 @@ function formatTime(){
 function updateTime(){const time=formatTime();if(el('timer').textContent!==time)el('timer').textContent=time;}
 function refresh(){
   const phase=playback?(game.motion?'sequence':'mixing'):game.finished?'won':game.history.length?'play':game.base.length?'mixed':'ready';
-  const labels={sequence:game.motion?(game.motion.undo?'Annulation de ':'')+powerLabels[game.motion.entry.power]+' en cours':'',mixing:'Mélange en cours',won:'Cube résolu !',play:'En jeu',mixed:'Cube mélangé',ready:'Prêt à jouer'};
+  const labels={sequence:game.motion?(game.motion.undo?'Annulation de ':'')+powerLabels[game.motion.entry.power]+' en cours':'',mixing:'Mélange en cours',won:solid+' résolu !',play:'En jeu',mixed:solid+' mélangé',ready:'Prêt à jouer'};
   if(el('status').textContent!==labels[phase])el('status').textContent=labels[phase];
   el('status').dataset.phase=phase;
   el('count').textContent=game.history.length;el('undo').disabled=!!playback||!game.history.length;
@@ -119,12 +141,12 @@ function finishPlayback(){
   refresh();
 }
 async function animateMix(){
-  playback={total:18,step:0,move:''};
+  playback={total:scrambleLength,step:0,move:''};
   refresh();
   el('mix-progress').hidden=false;
   while(game.pending.length){
     const move=game.pending[0],before=state;
-    indicateStep(18-game.pending.length,move);
+    indicateStep(scrambleLength-game.pending.length,move);
     state=turn(state,move);
     await view.show(state,before,move,275);
     game.base.push(game.pending.shift());
@@ -136,7 +158,7 @@ async function animateMix(){
 function mix(){
   if(playback)return;
   let sequence;
-  do{sequence=scramble();}while(solved(sequence.reduce(turn,state)));
+  do{sequence=scramble(size);}while(solved(sequence.reduce(turn,state)));
   game={...blank(),base:[...game.base,...game.history.flatMap(movesOf)],pending:sequence};
   animateMix();
 }
@@ -175,8 +197,9 @@ async function animatePower(before){
   finishPlayback();
 }
 function reset(){
-  view.hiddenFaces.clear();
-  view.setFlipped(false,false);
+  view.hiddenFaces?.clear();
+  if(depthPicker)depthPicker.value=initialDepth;
+  view.setFlipped?.(false,false);
   game=blank();state=fresh();setDirection(false);view.center();view.show(state);refresh();
   el('reset-dialog').close();
 }
@@ -186,46 +209,54 @@ function setDirection(inverse){
   updateFaceButtons(view.controlFrame);
 }
 function controlMove(move){
-  return view.controlFrame[move[0]]+move.slice(1);
+  const {face,depth,inverse}=readMove(move,size);
+  return moveName(view.controlFrame?.[face]??face,depth,inverse);
 }
 function playControl(key,inverse){
-  play(controlMove(key+(inverse?"'":'')));
+  play(controlMove(moveName(key,selectedDepth(),inverse)));
 }
 function updateFaceButtons(frame){
-  el('flip').setAttribute('aria-pressed',String(view.flipped));
-  el('flip').title=view.flipped?'Remettre la face jaune en haut':'Mettre la face blanche en haut';
-  const activeMove=playback?.move;
+  if(cubic){
+    el('flip').setAttribute('aria-pressed',String(view.flipped));
+    el('flip').title=view.flipped?'Remettre la face jaune en haut':'Mettre la face blanche en haut';
+  }
+  const activeMove=playback?.move?readMove(playback.move,size):null;
   let highlightedKey='';
   for(const button of document.querySelectorAll('.face-btn')){
-    const key=button.dataset.face,target=frame[key],face=faces[target];
-    button.style.setProperty('--swatch',face.color);
-    const highlighted=!!activeMove && target===activeMove[0];
-    const inverse=highlighted?activeMove.endsWith("'"):reverse;
-    button.querySelector('.key-letter').textContent=key+(inverse?'′':'');
-    const description=faces[key].name+' ('+key+'), face '+face.colorName+', sens '+(inverse?'inverse':'horaire');
+    const key=button.dataset.face,target=frame?.[key]??key,face=controls[target];
+    if(face.color)button.style.setProperty('--swatch',face.color);
+    const highlighted=!!activeMove && target===activeMove.face;
+    const inverse=highlighted?activeMove.inverse:reverse;
+    const label=moveName(key,highlighted?activeMove.depth:selectedDepth(),inverse).replace("'",'′');
+    button.querySelector('.key-letter').textContent=label;
+    const side=puzzle?(vertexTurns?'Sommet ':'Face ')+face.name:controls[key].name;
+    const color=puzzle?'':', face '+face.colorName;
+    const description=side+' ('+label+')'+color+', sens '+(inverse?'inverse':'horaire');
     button.setAttribute('aria-label',description);
     button.title=description;
     button.classList.toggle('in-motion',highlighted);
-    if(highlighted)highlightedKey=key;
+    if(highlighted)highlightedKey=label;
+    if(puzzle)continue;
     const toggle=button.nextElementSibling,hidden=view.hiddenFaces.has(target);
     const action=hidden?'Montrer':'Cacher';
     toggle.textContent=action;
     toggle.classList.toggle('layer-hidden',hidden);
-    toggle.setAttribute('aria-label',action+' la couche '+faces[key].name+' ('+key+'), face '+face.colorName);
+    toggle.setAttribute('aria-label',action+' la couche extérieure '+controls[key].name+' ('+key+'), face '+face.colorName);
     toggle.title=toggle.getAttribute('aria-label');
   }
   if(activeMove){
-    const moveLabel=highlightedKey+(activeMove.endsWith("'")?'′':'');
-    el('mix-progress').textContent=playback.step+'/'+playback.total+' · '+moveLabel;
+    el('mix-progress').textContent=playback.step+'/'+playback.total+' · '+highlightedKey;
   }
 }
-for(const f of ['U','L','F','R','B','D']){
-  const face=faces[f];
+for(const f of puzzle?Object.keys(controls):['U','L','F','R','B','D']){
+  const face=controls[f];
   const tile=document.createElement('div');tile.className='face-tile';tile.style.gridArea=f;
   const button=document.createElement('button');button.className='face-btn';button.dataset.face=f;
   button.innerHTML='<span class="face-key"><i class="swatch"></i><span class="key-letter"></span></span><span class="face-name"></span>';
   button.querySelector('.face-name').textContent=face.name;
   button.addEventListener('click',()=>playControl(f,reverse));
+  tile.append(button);el('face-grid').append(tile);
+  if(puzzle)continue;
   const toggle=document.createElement('button');toggle.className='visibility-btn';toggle.dataset.visibility=f;
   toggle.setAttribute('aria-controls','board');
   toggle.addEventListener('click',()=>{
@@ -235,11 +266,12 @@ for(const f of ['U','L','F','R','B','D']){
     updateFaceButtons(view.controlFrame);
     view.draw();save();
   });
-  tile.append(button,toggle);el('face-grid').append(tile);
+  tile.append(toggle);
 }
+depthPicker?.addEventListener('change',()=>updateFaceButtons(view.controlFrame));
 for(const button of document.querySelectorAll('[data-power]'))button.onclick=()=>playPower(Number(button.dataset.power));
 el('mix').onclick=mix;el('undo').onclick=undo;el('forward').onclick=()=>setDirection(false);el('reverse').onclick=()=>setDirection(true);el('view').onclick=()=>view.center();
-el('flip').onclick=()=>{view.setFlipped(!view.flipped);save();};
+if(cubic)el('flip').onclick=()=>{view.setFlipped(!view.flipped);save();};
 el('reset').onclick=()=>{if(game.base.length||game.history.length)el('reset-dialog').showModal();else reset();};
 el('confirm-reset').onclick=reset;el('guide').onclick=()=>el('help-dialog').showModal();
 for(const dlg of document.querySelectorAll('dialog')){
@@ -250,9 +282,9 @@ document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]')||e.altKey||e.repeat)return;
   if(e.ctrlKey||e.metaKey){if(e.key.toLowerCase()==='z'&&!e.shiftKey){e.preventDefault();undo();}return;}
   const f=e.key.toUpperCase();
-  if(Object.hasOwn(faces,f)){e.preventDefault();playControl(f,reverse!==e.shiftKey);return;}
+  if(Object.hasOwn(controls,f)){e.preventDefault();playControl(f,reverse!==e.shiftKey);return;}
   const dirs={ArrowLeft:[-.14,0],ArrowRight:[.14,0],ArrowUp:[0,-.14],ArrowDown:[0,.14]};
-  if(dirs[e.key]){e.preventDefault();view.orbit(...dirs[e.key]);}
+  if(dirs[e.key] && e.target!==depthPicker){e.preventDefault();view.orbit(...dirs[e.key]);}
 });
 setDirection(false);view.show(state);
 if(game.motion)animatePower();

@@ -1,32 +1,45 @@
+import {add,mul,dot,cross} from './geometry.js';
+import {randomMoves} from './moves.js';
+export {add,mul,dot,cross,rotate} from './geometry.js';
+
 export const faces = {
   U:{n:[0,1,0],name:'Haut',color:'#ffce46',colorName:'jaune'}, R:{n:[1,0,0],name:'Droite',color:'#477bf5',colorName:'bleue'},
   F:{n:[0,0,1],name:'Avant',color:'#fa8946',colorName:'orange'}, D:{n:[0,-1,0],name:'Bas',color:'#fcfcfb',colorName:'blanche'},
   L:{n:[-1,0,0],name:'Gauche',color:'#42af88',colorName:'verte'}, B:{n:[0,0,-1],name:'Arrière',color:'#eb5357',colorName:'rouge'}
 };
-export const add=(a,b)=>a.map((v,i)=>v+b[i]);
-export const mul=(a,s)=>a.map(v=>v*s);
-export const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
-export const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
-export function rotate(v,axis,angle){
-  return add(add(mul(v,Math.cos(angle)),mul(cross(axis,v),Math.sin(angle))),mul(axis,dot(v,axis)*(1-Math.cos(angle))));
-}
-export function fresh(){
+export function fresh(size=2){
   const state=[];
-  for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){
+  // Keep the outside faces at ±1 for every size, with symmetric inner layers.
+  const coordinates=Array.from({length:size},(_,i)=>(2*i-size+1)/(size-1));
+  for(const x of coordinates)for(const y of coordinates)for(const z of coordinates){
     const p=[x,y,z], stickers={};
+    if(!p.some(value=>Math.abs(value)===1))continue;
     for(const [face,{n}] of Object.entries(faces))if(dot(p,n)===1)stickers[face]=[...n];
     state.push({p,stickers});
   }
   return state;
 }
-export function turn(state,move){
-  const axis=faces[move[0]].n,angle=(move.length===1?-1:1)*Math.PI/2;
-  const rotated=v=>rotate(v,axis,angle).map(Math.round);
-  return state.map(c=>dot(c.p,axis)===1?{p:rotated(c.p),stickers:Object.fromEntries(Object.entries(c.stickers).map(([f,n])=>[f,rotated(n)]))}:c);
+export function moveName(face,depth=1,inverse=false){
+  return (depth===1?'':String(depth))+face+(inverse?"'":'');
 }
-export const opposite=move=>move.length===1?move+"'":move[0];
+export function readMove(move,size){
+  const match=typeof move==='string' && /^(\d*)([URFDLB])('?)$/.exec(move);
+  if(!match)return null;
+  const [,prefix,face,prime]=match;
+  const depth=Number(prefix)||1;
+  if(prefix && (String(depth)!==prefix || depth<2 || depth>Math.ceil(size/2)))return null;
+  const layer=depth===1?1:(size+1-2*depth)/(size-1);
+  return {face,depth,axis:faces[face].n,layer,inverse:!!prime};
+}
+export function turn(state,move,size=2){
+  const {axis,layer,inverse}=readMove(move,size),direction=inverse?1:-1;
+  const rotated=v=>add(mul(axis,dot(axis,v)),mul(cross(axis,v),direction));
+  return state.map(c=>dot(c.p,axis)===layer?{p:rotated(c.p),stickers:Object.fromEntries(Object.entries(c.stickers).map(([f,n])=>[f,rotated(n)]))}:c);
+}
+export {opposite,scrambleLength} from './moves.js';
 export function belongsAt(piece,corner){
-  return Object.keys(piece.stickers).every(face=>dot(faces[face].n,corner)===1);
+  const colors=Object.keys(piece.stickers);
+  return colors.length===3 && colors.every(face=>dot(faces[face].n,corner)===1);
 }
 // A corner at home can only be aligned or twisted by ±120° about its outward diagonal.
 export function cornerTwistAtHome(piece){
@@ -43,12 +56,6 @@ export function solved(state){
   }
   return true;
 }
-export function scramble(){
-  const options=Object.keys(faces), sequence=[];
-  for(let i=0;i<18;i++){
-    const allowed=options.filter(f=>f!==sequence.at(-1)?.[0]);
-    const f=allowed[Math.floor(Math.random()*allowed.length)];
-    sequence.push(Math.random()<.5?f:f+"'");
-  }
-  return sequence;
+export function scramble(size=2){
+  return randomMoves(Object.keys(faces),Math.ceil(size/2),moveName);
 }
