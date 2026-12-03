@@ -43,8 +43,12 @@ for(const size of [2,3]){
     for(const axis of axes){
       assert.equal(axis.visibleFaces.length,5);
       const neighbourHeight=Math.max(...points.filter(p=>p!==axis.point).map(p=>dot(p,axis.direction)));
-      for(let depth=1;depth<size;depth++){
+      for(let depth=1;depth<=size;depth++){
         const move=puzzle.rules.moveName(axis.key,depth);
+        for(const inverse of [false,true]){
+          const label=puzzle.rules.moveName(axis.key,depth,inverse);
+          assert.deepEqual(puzzle.rules.readMove(label,size),{face:axis.key,axis:axes.indexOf(axis),depth,inverse});
+        }
         const threshold=1-(1-neighbourHeight)*depth/size;
         const next=play(ids,move),{cut,moving}=puzzle.moves.get(move).pose;
         assert.equal(cut.length,5);
@@ -62,7 +66,11 @@ for(const size of [2,3]){
             assert(destination.some(q=>near(q,expected)));
           }
         }
-        assert(!puzzle.solved(play(fresh,move)));
+        const turned=play(fresh,move);
+        assert.notDeepEqual(turned,fresh);
+        // The widest turn permutes five whole faces. Starting from solid
+        // colours, those faces stay monochrome even though their colours move.
+        assert.equal(puzzle.solved(turned),depth===size);
         assert.deepEqual(play(next,opposite(move)),ids);
         assert.deepEqual(Array(5).fill(move).reduce(play,ids),ids);
       }
@@ -71,7 +79,11 @@ for(const size of [2,3]){
     assert(mix.every(move=>puzzle.rules.readMove(move,size)));
     assert.deepEqual(mix.toReversed().map(opposite).reduce(play,mix.reduce(play,ids)),ids);
     assert.equal(puzzle.rules.readMove('m',size),null);
-    assert.equal(puzzle.rules.readMove('A',size)?.depth??null,size===2?null:2);
-    if(size===3)assert.notDeepEqual(['A','B'].reduce(play,ids),['B','A'].reduce(play,ids));
+    assert.equal(puzzle.rules.readMove('a',size).depth,1);
+    assert.equal(puzzle.rules.readMove('A',size).depth,2);
+    assert.equal(puzzle.rules.readMove("3A'",size)?.depth??null,size===3?3:null);
+    for(const invalid of ['3a','4A','2A','3M'])assert.equal(puzzle.rules.readMove(invalid,size),null);
+    const a=puzzle.rules.moveName('A',size),b=puzzle.rules.moveName('B',size);
+    assert.notDeepEqual([a,b].reduce(play,ids),[b,a].reduce(play,ids));
   });
 }

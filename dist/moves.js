@@ -25,16 +25,19 @@ export function faceTurnRules(keys,maxDepth){
   return {maxDepth,moveName,readMove,scramble:size=>randomMoves(keys,maxDepth(size),moveName)};
 }
 
-// For vertex turns, a lowercase letter turns the tip and an uppercase
-// letter turns it together with the next layer.
-export function vertexTurnRules(keys){
-  const maxDepth=size=>size-1;
-  const moveName=(key,depth,inverse=false)=>(depth===1?key.toLowerCase():key)+(inverse?"'":'');
+// Keep the tip and two-layer notation used in saved games. Larger turns
+// have their layer count before the uppercase vertex letter.
+export function vertexTurnRules(keys,maxDepth=size=>size-1){
+  function moveName(key,depth,inverse=false){
+    const vertex=depth===1?key.toLowerCase():key;
+    return (depth>2?String(depth):'')+vertex+(inverse?"'":'');
+  }
   function readMove(move,size){
-    if(typeof move!=='string' || !/^[a-zA-Z]'?$/.test(move))return null;
-    const face=move[0].toUpperCase(),axis=keys.indexOf(face);
-    const depth=move[0]===face?2:1;
-    return axis>=0 && depth<=maxDepth(size)?{face,axis,depth,inverse:move.endsWith("'")}:null;
+    const match=typeof move==='string' && /^([a-z]|3?[A-Z])('?)$/.exec(move);
+    if(!match)return null;
+    const token=match[1],face=token.at(-1).toUpperCase(),axis=keys.indexOf(face);
+    const depth=token.length===2?3:token===face?2:1;
+    return axis>=0 && depth<=maxDepth(size)?{face,axis,depth,inverse:!!match[2]}:null;
   }
   return {maxDepth,moveName,readMove,scramble:size=>randomMoves(keys,maxDepth(size),moveName)};
 }

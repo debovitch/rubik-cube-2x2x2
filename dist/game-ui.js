@@ -8,7 +8,10 @@ export function mountGame(root,model,family,puzzle){
   const layerCount=puzzle?.rules.maxDepth?.(size)??Math.ceil(size/2);
   const layerOptions=Array.from({length:layerCount},(_,i)=>{
     const depth=i+1;
-    if(vertexTurns)return `<option value="${depth}" ${depth===2?'selected':''}>${depth===1?'Pointe seule':'Deux couches'}</option>`;
+    if(vertexTurns){
+      const label=['Pointe seule','Deux couches','Trois couches'][i];
+      return `<option value="${depth}" ${size===3 && depth===2?'selected':''}>${label}</option>`;
+    }
     if(!cubic)return `<option value="${depth}">${depth===1?'Couche extérieure':'Deux couches'}</option>`;
     const label=depth===1?'Extérieure':depth===2?(size===3?'Centrale':'Intérieure'):'Couche '+depth;
     return `<option value="${depth}">${label}</option>`;
@@ -78,14 +81,18 @@ function cubeGuide(size){
   <p>Les touches <kbd>U</kbd>, <kbd>R</kbd>, <kbd>F</kbd>, <kbd>D</kbd>, <kbd>L</kbd> et <kbd>B</kbd> suivent les mêmes directions que les boutons. Maintenez <kbd>Maj</kbd> pour inverser le sens sélectionné. Les flèches orientent la vue.</p>`;
 }
 
-function vertexGuide({size,shape},faceCount){
+function vertexGuide({size,shape,rules},faceCount){
   const degrees=Math.round(shape.turnAngle*180/Math.PI);
+  const layerCount=rules.maxDepth(size),key=shape.axes[0].key;
+  const notation=[`<b>${rules.moveName(key,1)}</b> pour la pointe seule`,
+    `<b>${rules.moveName(key,2)}</b> pour deux couches`,
+    `<b>${rules.moveName(key,3)}</b> pour trois couches`].slice(0,layerCount);
   const shortcuts=shape.axes.length===4
     ? 'les touches <kbd>U</kbd> (haut), <kbd>L</kbd> (gauche), <kbd>R</kbd> (droite) et <kbd>B</kbd> (arrière)'
     : `les touches <kbd>${shape.axes[0].key}</kbd> à <kbd>${shape.axes.at(-1).key}</kbd>`;
   return `<h3>Tourner un sommet</h3>
     <p>Chaque coup tourne de ${degrees}° autour de l’axe qui relie le sommet au centre du solide. Le sens horaire se lit en regardant depuis la pointe vers le centre.</p>
-    <p>${size===2?'Seules les pointes tournent.':'Choisissez <b>Pointe seule</b> pour la petite pointe, ou <b>Deux couches</b> pour entraîner aussi la rangée voisine.'} Dans l’historique, une minuscule désigne une pointe${size===3?' et une majuscule un mouvement sur deux couches':''}. Le signe prime (′) indique le sens inverse.</p>
+    <p>${layerCount>1?'Choisissez le nombre de couches à tourner depuis le sommet. ':''}L’historique indique ${notation.join(', ')}. Le signe prime (′) indique le sens inverse.</p>
     <h3>Au doigt, à la souris ou au clavier</h3>
     <p>Touchez une pointe ou sa lettre pour la tourner. Vous pouvez aussi utiliser le bouton correspondant ou ${shortcuts}. Les lettres suivent les sommets quand vous changez de vue. Maintenez <kbd>Maj</kbd> pour inverser le sens sélectionné.</p>
     <p>Glissez sur le plateau ou utilisez les flèches du clavier pour observer les ${faceCount} faces.</p>`;

@@ -3,7 +3,7 @@ import {TriangularPuzzle} from './triangular-puzzle.js';
 import {vertexTurnRules} from './moves.js';
 
 const keys=Array.from('ABCDEFGHIJKL');
-const rules=vertexTurnRules(keys);
+const rules=vertexTurnRules(keys,size=>size);
 const fifthTurn=2*Math.PI/5;
 const colors=[
   '#facd50','#5289e6','#f38655','#a685d5','#52b587',

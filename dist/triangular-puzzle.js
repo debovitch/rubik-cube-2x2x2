@@ -51,7 +51,7 @@ export class TriangularPuzzle extends PolyhedralPuzzle{
     const byCenter=new Map(this.tiles.map((tile,i)=>[tile.center.join(','),i]));
     for(const axis of shape.axes){
       const permutation=vertexPermutation(shape.points,axis.direction,-shape.turnAngle);
-      for(let depth=1;depth<size;depth++){
+      for(let depth=1;depth<=rules.maxDepth(size);depth++){
         const pairs=[];
         for(const [from,{center}] of this.tiles.entries()){
           const height=axis.cap.reduce((sum,i)=>sum+center[i],0);

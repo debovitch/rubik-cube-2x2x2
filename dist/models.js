@@ -80,15 +80,15 @@ const dodecahedra=[
 const icosahedra=[
   {
     size:2,palette:'lagoon',
-    objective:'Orientez les douze pointes pour retrouver vingt faces unies.',
-    description:'Deux segments par arête et quatre triangles par face. Chaque pointe réunit cinq couleurs.',
-    guide:'Le triangle central de chaque face reste fixe. Tournez les pointes pour aligner leurs cinq couleurs avec les centres qui les entourent.'
+    objective:'Reformez les vingt faces unies en tournant une ou deux couches.',
+    description:'Deux segments par arête et quatre triangles par face. Tournez une pointe seule ou les deux couches ensemble.',
+    guide:'Une pointe seule entraîne un triangle sur chacune des cinq faces qui se rejoignent au sommet. Avec deux couches, ces cinq faces tournent ensemble, y compris leurs triangles centraux.'
   },
   {
     size:3,palette:'linen',
     objective:'Réunissez les neuf triangles de même couleur sur chacune des vingt faces.',
-    description:'Trois segments par arête et neuf triangles par face. Tournez une pointe seule ou avec la rangée voisine.',
-    guide:'Avec deux couches, un mouvement déplace aussi les pièces des cinq arêtes qui partent du sommet. Une fois les arêtes en place, vous pouvez orienter les pointes séparément.'
+    description:'Trois segments par arête et neuf triangles par face. Tournez une, deux ou trois couches autour d’un sommet.',
+    guide:'Une pointe seule entraîne un triangle par face. Avec deux couches, quatre triangles tournent sur chacune des cinq faces voisines du sommet. Avec trois couches, les cinq faces tournent en entier.'
   }
 ];
 
