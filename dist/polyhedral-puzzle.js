@@ -27,9 +27,9 @@ export class PolyhedralPuzzle{
     this.tiles=tiles;
     this.moves=new Map();
   }
-  registerTurn(key,depth,pairs,direction,cut){
+  registerTurn(key,depth,pairs,direction,cut,turnAngle=this.shape.turnAngle){
     const moving=new Set(pairs.map(([from])=>from));
-    const pose={direction,cut,moving};
+    const pose={direction,cut,moving,turnAngle};
     this.moves.set(this.rules.moveName(key,depth),{pairs,pose});
     this.moves.set(this.rules.moveName(key,depth,true),{pairs:pairs.map(([a,b])=>[b,a]),pose});
   }
@@ -40,7 +40,11 @@ export class PolyhedralPuzzle{
     return result;
   }
   solved(state){
-    const perFace=this.tiles.length/this.shape.faces.length;
-    return state.every((color,i)=>color===state[i-i%perFace]);
+    const colors=[];
+    return state.every((color,i)=>{
+      const face=this.tiles[i].face;
+      colors[face]??=color;
+      return colors[face]===color;
+    });
   }
 }

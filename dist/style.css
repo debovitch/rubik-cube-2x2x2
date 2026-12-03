@@ -66,6 +66,9 @@ h1 .size-badge{letter-spacing:0;font-weight:400}
   grid-template-areas: "A B C D" "E F G H";
 }
 [data-family="octahedral"] .face-btn, [data-family="dodecahedral"] .face-btn { background: color-mix(in srgb,var(--swatch) 14%,#fffdfa); }
+[data-family="octahedral"][data-size="1"] .face-grid { grid-template-areas: ". U . ." "L F R B" ". D . ."; }
+[data-family="octahedral"][data-size="1"] .face-btn { background: #f3eff7; }
+[data-family="octahedral"][data-size="1"] .swatch { display:none; }
 [data-family="octahedral"] .stage {
   background-color: #e8edf4;
   background-image: radial-gradient(circle,#626e8730 .8px,transparent 1px),linear-gradient(155deg,#f3f5fa,#dee7f2);
@@ -82,3 +85,8 @@ h1 .size-badge{letter-spacing:0;font-weight:400}
   background-color: #e0eeed;
   background-image: radial-gradient(circle,#497c8030 .8px,transparent 1px),linear-gradient(155deg,#f1f7f5,#d6e8e8);
 }
+[data-family="cuboctahedral"] .face-grid {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  grid-template-areas: "A B C D" "E F G H" "I J K L" "M N . .";
+}
+[data-family="cuboctahedral"] .face-btn { background: color-mix(in srgb,var(--swatch) 14%,#fffdfa); }

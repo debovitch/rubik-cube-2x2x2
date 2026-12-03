@@ -1,10 +1,11 @@
-export function mountGame(root,model,family,puzzle){
+export function mountGame(root,model,family,puzzle,catalog){
   const {size}=model;
   const cubic=family==='cubic',vertexTurns=puzzle && !puzzle.shape.faceTurns;
   const title=cubic?'Rubik’s Cube':model.name;
-  const subject={cubic:'le cube',tetrahedral:'le tétraèdre',octahedral:'l’octaèdre',dodecahedral:'le dodécaèdre',icosahedral:'l’icosaèdre'}[family];
+  const subject={cubic:'le cube',tetrahedral:'le tétraèdre',octahedral:'l’octaèdre',dodecahedral:'le dodécaèdre',icosahedral:'l’icosaèdre',cuboctahedral:'le cuboctaèdre'}[family];
   const target=vertexTurns?'une pointe':'une face';
-  const faceCount={4:'quatre',6:'six',8:'huit',12:'douze',20:'vingt'}[puzzle?.shape.faces.length??6];
+  const vertexPyramids=!!puzzle?.shape.pyramids;
+  const faceCount={4:'quatre',6:'six',8:'huit',12:'douze',14:'quatorze',20:'vingt'}[puzzle?.shape.faces.length??6];
   const layerCount=puzzle?.rules.maxDepth?.(size)??Math.ceil(size/2);
   const layerOptions=Array.from({length:layerCount},(_,i)=>{
     const depth=i+1;
@@ -23,7 +24,7 @@ export function mountGame(root,model,family,puzzle){
       <button class="guide" id="guide"><svg><use href="../icons.svg#icon-help"/></svg>Guide de jeu</button>
     </div></header>`);
   root.innerHTML=`
-  <nav class="crumb" aria-label="Fil d’Ariane"><a href="../">Tous les modèles</a><span aria-hidden="true">/</span>${model.name}${cubic?'':' · '+model.label}</nav>
+  <nav class="crumb" aria-label="Fil d’Ariane"><a href="${catalog.path}">${catalog.name}</a><span aria-hidden="true">/</span>${model.name}${cubic?'':' · '+model.label}</nav>
   <div class="intro">
     <div><h1 class="titleline">${title} <span class="size-badge">${model.label}</span></h1><p>${model.objective}</p></div>
     <div class="stats">
@@ -55,10 +56,11 @@ export function mountGame(root,model,family,puzzle){
   </div>
   <section class="history card" aria-labelledby="hist-title"><div class="history-head"><span class="history-icon"><svg><use href="../icons.svg#icon-history"/></svg></span><h2 id="hist-title">Historique</h2></div><div id="history" class="history-list" tabindex="0" aria-label="Coups joués">Aucun coup joué</div></section>
 <dialog id="help-dialog"><div class="dialog-head"><h2>Guide de jeu</h2><button class="close" aria-label="Fermer"><svg><use href="../icons.svg#icon-close"/></svg></button></div>
-  <p>Appuyez sur <b>Mélanger ${subject}</b>, puis retrouvez une couleur unie sur chacune des ${faceCount} faces. Le chronomètre démarre à votre premier coup.</p>
+  <p>Appuyez sur <b>Mélanger ${subject}</b>, puis ${vertexPyramids?'replacez chaque face triangulaire devant la paroi de sa couleur':`retrouvez une couleur unie sur chacune des ${faceCount} faces`}. Le chronomètre démarre à votre premier coup.</p>
   <h3>Le modèle ${model.label}</h3>
   <p>${model.guide}</p>
-  ${cubic?cubeGuide(size):vertexTurns?vertexGuide(puzzle,faceCount):faceTurnGuide(puzzle.shape,faceCount,layerCount)}
+  ${puzzle?.shape.skybox?'<p>Les couleurs du décor indiquent la position des carrés dans le cuboctaèdre résolu. Le plafond jaune correspond à B et le sol blanc à E. Les murs orange, vert, rouge et bleu correspondent respectivement à A, C, D et F.</p>':''}
+  ${cubic?cubeGuide(size):vertexPyramids?octahedronVertexGuide():vertexTurns?vertexGuide(puzzle,faceCount):faceTurnGuide(puzzle.shape,faceCount,layerCount)}
   <button class="primary dialog-end">Jouer</button></dialog>
 <dialog id="reset-dialog"><div class="dialog-head"><h2>Réinitialiser ${subject}&nbsp;?</h2><button class="close" aria-label="Fermer"><svg><use href="../icons.svg#icon-close"/></svg></button></div>
   <p>Les faces retrouveront leurs couleurs de départ. Le temps et l’historique de cette partie seront effacés.</p><div class="dialog-actions"><button class="plain dialog-end">Continuer la partie</button><button class="primary" id="confirm-reset">Réinitialiser</button></div></dialog>`;
@@ -81,6 +83,14 @@ function cubeGuide(size){
   <p>Les touches <kbd>U</kbd>, <kbd>R</kbd>, <kbd>F</kbd>, <kbd>D</kbd>, <kbd>L</kbd> et <kbd>B</kbd> suivent les mêmes directions que les boutons. Maintenez <kbd>Maj</kbd> pour inverser le sens sélectionné. Les flèches orientent la vue.</p>`;
 }
 
+function octahedronVertexGuide(){
+  return `<h3>Lire le décor et les pyramides</h3>
+    <p>Chaque paroi triangulaire du décor donne la couleur de la face qui lui fait face dans l’octaèdre résolu. Les six petites pyramides restent fixes pendant les rotations.</p>
+    <p>Une pyramide <b>dorée</b> indique que les quatre couleurs du sommet sont à leur place. Elle devient <b>argentée</b> si les quatre bonnes couleurs sont réunies mais que leur orientation doit encore être corrigée. S’il manque une couleur, les quatre facettes de la pyramide montrent les couleurs attendues.</p>
+    <h3>Choisir un sommet</h3>
+    <p>Touchez un sommet, sa pyramide ou sa lettre. Les boutons et les touches <kbd>U</kbd> (haut), <kbd>D</kbd> (bas), <kbd>L</kbd> (gauche), <kbd>R</kbd> (droite), <kbd>F</kbd> (avant) et <kbd>B</kbd> (arrière) commandent les mêmes quarts de tour. Maintenez <kbd>Maj</kbd> pour inverser le sens. Glissez sur le plateau ou utilisez les flèches du clavier pour orienter la vue.</p>`;
+}
+
 function vertexGuide({size,shape,rules},faceCount){
   const degrees=Math.round(shape.turnAngle*180/Math.PI);
   const layerCount=rules.maxDepth(size),key=shape.axes[0].key;
@@ -100,9 +110,9 @@ function vertexGuide({size,shape,rules},faceCount){
 
 function faceTurnGuide(shape,faceCount,layerCount){
   const first=shape.axes[0].key,last=shape.axes.at(-1).key;
-  const degrees=Math.round(shape.turnAngle*180/Math.PI);
+  const rotation=shape.turnAngle?' de '+Math.round(shape.turnAngle*180/Math.PI)+'°':'';
   return `<h3>Tourner une face</h3>
-    <p>Les lettres ${first} à ${last} repèrent les ${faceCount} faces. Touchez une face, sa lettre ou le bouton correspondant pour la tourner de ${degrees}°. Le sens horaire se lit en regardant cette face de face.</p>
+    <p>Les lettres ${first} à ${last} repèrent les ${faceCount} faces. Touchez une face, sa lettre ou le bouton correspondant pour la tourner${rotation}. Le sens horaire se lit en regardant cette face de face.</p>
     ${layerCount>1?'<p>Choisissez <b>Couche extérieure</b> pour tourner une seule couche, ou <b>Deux couches</b> pour entraîner aussi sa voisine. Dans l’historique, 2A désigne les deux couches du côté de A.</p>':''}
     <h3>Observer et jouer au clavier</h3>
     <p>Glissez sur le plateau ou utilisez les flèches du clavier pour observer toutes les faces. Chaque lettre reste attachée à sa face. Les touches <kbd>${first}</kbd> à <kbd>${last}</kbd> tournent les faces. Maintenez <kbd>Maj</kbd> pour inverser le sens sélectionné.</p>`;

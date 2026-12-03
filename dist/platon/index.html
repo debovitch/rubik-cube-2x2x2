@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <title>Solides de Platon · Atelier Cube</title>
+  <meta name="description" content="Explorez les cinq séries de l’Atelier Cube, du tétraèdre à l’icosaèdre, et manipulez douze casse-têtes en trois dimensions.">
+  <link rel="icon" href="../cube.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../catalog.css">
+</head>
+<body>
+  <header><div class="wrap topbar"><a class="brand" href="../"><img src="../cube.svg" width="33" height="36" alt="">Atelier Cube</a></div></header>
+  <main class="wrap catalog">
+    <nav class="crumb" aria-label="Fil d’Ariane"><a href="../">Accueil</a><span aria-hidden="true">/</span>Solides de Platon</nav>
+    <h1>Choisissez votre casse-tête</h1>
+    <p class="catalog-intro">Explorez les modèles en 3D, au doigt, à la souris ou au clavier.</p>
+    <section class="catalog-series" aria-labelledby="tetra-title">
+      <h2 id="tetra-title">Série tétraédrique</h2>
+      <ul class="model-list polyhedron-list" id="tetrahedral"></ul>
+      <noscript><ul>
+        <li><a href="../tetraedre-2/">Tétraèdre d’ordre 2</a></li>
+        <li><a href="../tetraedre-3/">Tétraèdre d’ordre 3</a></li>
+      </ul></noscript>
+    </section>
+    <section class="catalog-series" aria-labelledby="cube-title">
+      <h2 id="cube-title">Série cubique</h2>
+      <ul class="model-list" id="cubic"></ul>
+      <noscript><ul>
+        <li><a href="../2x2x2/">Pocket Cube 2×2×2</a></li>
+        <li><a href="../3x3x3/">Cube classique 3×3×3</a></li>
+        <li><a href="../4x4x4/">Rubik’s Revenge 4×4×4</a></li>
+      </ul></noscript>
+    </section>
+    <section class="catalog-series" aria-labelledby="octa-title">
+      <h2 id="octa-title">Série octaédrique</h2>
+      <ul class="model-list polyhedron-list" id="octahedral"></ul>
+      <noscript><ul>
+        <li><a href="../octaedre-1/">Octaèdre d’ordre 1</a></li>
+        <li><a href="../octaedre-2/">Octaèdre d’ordre 2</a></li>
+        <li><a href="../octaedre-3/">Octaèdre d’ordre 3</a></li>
+      </ul></noscript>
+    </section>
+    <section class="catalog-series" aria-labelledby="dodeca-title">
+      <h2 id="dodeca-title">Série dodécaédrique</h2>
+      <ul class="model-list polyhedron-list" id="dodecahedral"></ul>
+      <noscript><ul>
+        <li><a href="../dodecaedre-2/">Dodécaèdre d’ordre 2</a></li>
+        <li><a href="../dodecaedre-3/">Dodécaèdre d’ordre 3</a></li>
+      </ul></noscript>
+    </section>
+    <section class="catalog-series" aria-labelledby="icosa-title">
+      <h2 id="icosa-title">Série icosaédrique</h2>
+      <ul class="model-list polyhedron-list" id="icosahedral"></ul>
+      <noscript><ul>
+        <li><a href="../icosaedre-2/">Icosaèdre d’ordre 2</a></li>
+        <li><a href="../icosaedre-3/">Icosaèdre d’ordre 3</a></li>
+      </ul></noscript>
+    </section>
+  </main>
+  <script type="module" src="../catalog.js"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import {Tetrahedron} from './tetrahedron.js';
 import {Octahedron} from './octahedron.js';
 import {Dodecahedron} from './dodecahedron.js';
 import {Icosahedron} from './icosahedron.js';
+import {Cuboctahedron} from './cuboctahedron.js';
 
 export const dimensions=size=>[size,size,size].join('×');
 
@@ -48,6 +49,12 @@ function polyhedralSeries(id,Puzzle,name,slug,models){
 }
 
 const octahedra=[
+  {
+    size:1,palette:'honey',
+    objective:'Replacez les huit faces aux couleurs indiquées par le décor.',
+    description:'Un quart de tour autour d’un sommet fait pivoter quatre faces triangulaires entières.',
+    guide:'Choisissez l’un des six sommets. Vu depuis ce sommet, un coup fait pivoter la moitié de l’octaèdre de 90° dans le sens choisi. Le carré qui passe par le centre sépare les quatre faces mobiles des quatre faces fixes.'
+  },
   {
     size:2,palette:'sky',
     objective:'Retrouvez une couleur unie sur chacune des huit faces.',
@@ -101,3 +108,20 @@ export const series=[
   polyhedralSeries('dodecahedral',Dodecahedron,'Dodécaèdre','dodecaedre',dodecahedra),
   polyhedralSeries('icosahedral',Icosahedron,'Icosaèdre','icosaedre',icosahedra)
 ];
+
+export const catalogs={
+  platon:{name:'Solides de Platon',path:'../platon/',series},
+  archimede:{name:'Solides d’Archimède',path:'../archimede/',series:[
+    polyhedralSeries('cuboctahedral',Cuboctahedron,'Cuboctaèdre','cuboctaedre',[{
+      size:1,palette:'honey',
+      objective:'Reformez une couleur unie sur chacune des quatorze faces.',
+      description:'Faites pivoter une moitié du cuboctaèdre autour du centre d’un carré ou d’un triangle.',
+      guide:'La moitié du solide du côté de la face choisie pivote, tandis que la moitié opposée reste en place. Autour d’un carré (A à F), le mouvement est de 90°. Autour d’un triangle (G à N), il est de 120°. Les triangles et les arêtes restent entiers. Les carrés sont divisés par leurs deux diagonales.'
+    },{
+      size:2,palette:'sage',
+      objective:'Reformez une couleur unie sur chacune des quatorze faces.',
+      description:'Six carrés et huit triangles équilatéraux. Tournez une couche autour de la face de votre choix.',
+      guide:'Chaque arête est divisée en deux. Les faces carrées (A à F) tournent de 90° et les faces triangulaires (G à N) de 120°. Chaque tour entraîne aussi les pièces voisines situées dans la même couche.'
+    }])
+  ]}
+};

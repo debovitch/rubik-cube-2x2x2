@@ -1,4 +1,4 @@
-import {series} from './models.js';
+import {catalogs} from './models.js';
 import {previewPolyhedron} from './polyhedron-view.js';
 
 function cubePreview(size){
@@ -13,12 +13,13 @@ function cubePreview(size){
   </div>`;
 }
 
-for(const family of series){
+const catalog=catalogs[document.querySelector('main').dataset.catalog??'platon'];
+for(const family of catalog.series){
   const list=document.getElementById(family.id);
   for(const {size,name,description,palette,slug,label} of family.models){
     const item=document.createElement('li');
     item.innerHTML=`
-      <a class="model-card ${palette}" href="./${slug}/" aria-labelledby="model-${slug}">
+      <a class="model-card ${palette}" href="../${slug}/" aria-labelledby="model-${slug}">
         ${family.Puzzle?'<div class="preview polyhedron-preview" aria-hidden="true"><div class="model-shadow"></div><canvas></canvas></div>':cubePreview(size)}
         <div class="model-info">
           <h3 id="model-${slug}">${name} <span class="size-badge">${label}</span></h3>

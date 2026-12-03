@@ -1,6 +1,7 @@
 import {add,mul,dot,cross,rotate} from './geometry.js';
 import {tint,roundPath} from './canvas.js';
 import {faces,fresh,belongsAt,cornerTwistAtHome,readMove,moveName} from './cube.js';
+import {cameraDistance,cubeHomeView,drawSkybox,projectPerspective} from './skybox.js';
 
 const all=Object.entries(faces), X=[1,0,0], Y=[0,1,0];
 const norm=v=>mul(v,1/Math.hypot(...v));
@@ -100,37 +101,6 @@ function cutMovingPiece(polygons,cuts,offset){
   }
   return polygons;
 }
-const initialView={yaw:-Math.PI/4,pitch:Math.atan(1/Math.sqrt(2))};
-const cameraDistance=11;
-// The whole camera orbit fits inside the room, including at the poles.
-const roomHalfSize=cameraDistance+5;
-const nearLimit=cameraDistance-.5;
-const roomSurfaces=all.map(([,face])=>{
-  const n=face.n,u=n[1]===0?Y:X,v=cross(n,u);
-  const center=mul(n,roomHalfSize);
-  const point=(x,y)=>add(center,add(mul(u,x),mul(v,y)));
-  const r=roomHalfSize;
-  const corners=[point(-r,-r),point(r,-r),point(r,r),point(-r,r)];
-  const grid=[];
-  for(let i=-r+2;i<r;i+=2){
-    grid.push([point(-r,i),point(r,i)],[point(i,-r),point(i,r)]);
-  }
-  return {corners,grid,color:face.color,floor:face===faces.D};
-});
-function nearIntersection(a,b,za,zb){
-  return add(a,mul(add(b,mul(a,-1)),(nearLimit-za)/(zb-za)));
-}
-function clipNear(points,eye){
-  const result=[];
-  let prev=points.at(-1),prevZ=dot(prev,eye);
-  for(const point of points){
-    const z=dot(point,eye);
-    if((prevZ<nearLimit)!==(z<nearLimit))result.push(nearIntersection(prev,point,prevZ,z));
-    if(z<nearLimit)result.push(point);
-    prev=point;prevZ=z;
-  }
-  return result;
-}
 const quarterTurn=Math.PI/2;
 const horizontalFaces=['F','R','B','L'];
 const horizontalFrames=horizontalFaces.map((front,i)=>({
@@ -158,7 +128,7 @@ export class CubeView{
     this.headingFrame=initialFrame;
     this.onFrameChange=onFrameChange;this.controlFrame=flipped?flippedFrames[0]:initialFrame;
     this.hiddenFaces=new Set();
-    this.canvas=canvas;this.ctx=canvas.getContext('2d');this.onTurn=onTurn;this.yaw=initialView.yaw;this.pitch=initialView.pitch;this.pick=[];this.state=[];this.animation=null;
+    this.canvas=canvas;this.ctx=canvas.getContext('2d');this.onTurn=onTurn;this.yaw=cubeHomeView.yaw;this.pitch=cubeHomeView.pitch;this.pick=[];this.state=[];this.animation=null;
     this.basis();
     this.observer=new ResizeObserver(()=>this.draw());this.observer.observe(canvas);
     canvas.addEventListener('pointerdown',e=>this.down(e));
@@ -189,7 +159,7 @@ export class CubeView{
     });
   }
   center(){
-    this.yaw=initialView.yaw;this.pitch=initialView.pitch;
+    this.yaw=cubeHomeView.yaw;this.pitch=cubeHomeView.pitch;
     this.headingFrame=initialFrame;
     this.basis();
     this.draw();
@@ -225,38 +195,7 @@ export class CubeView{
       this.onFrameChange?.(frame);
     }
   }
-  project(p){const factor=this.scale*cameraDistance/(cameraDistance-dot(p,this.eye));return [this.width/2+factor*dot(p,this.right),this.height*.482-factor*dot(p,this.upVector)];}
-  drawRoom(ctx){
-    for(const {corners,grid,color,floor} of roomSurfaces){
-      const polygon=clipNear(corners,this.eye);
-      if(polygon.length<3)continue;
-      const screen=polygon.map(p=>this.project(p));
-      if(screen.every(([x])=>x<0)||screen.every(([x])=>x>this.width)||
-         screen.every(([,y])=>y<0)||screen.every(([,y])=>y>this.height))continue;
-
-      const outline=new Path2D();
-      outline.moveTo(...screen[0]);
-      for(let i=1;i<screen.length;i++)outline.lineTo(...screen[i]);
-      outline.closePath();
-      const gradient=ctx.createLinearGradient(0,0,0,this.height);
-      gradient.addColorStop(0,tint(color,floor?.89:1.08));
-      gradient.addColorStop(1,tint(color,floor?1.02:.89));
-      ctx.fillStyle=gradient;ctx.fill(outline);
-      // Cover subpixel gaps where two separately rasterized walls meet.
-      ctx.strokeStyle=gradient;ctx.lineWidth=1;ctx.stroke(outline);
-
-      const lines=new Path2D();
-      for(const [a,b] of grid){
-        const za=dot(a,this.eye),zb=dot(b,this.eye);
-        if(za>=nearLimit && zb>=nearLimit)continue;
-        const start=za>=nearLimit?nearIntersection(a,b,za,zb):a;
-        const end=zb>=nearLimit?nearIntersection(a,b,za,zb):b;
-        lines.moveTo(...this.project(start));lines.lineTo(...this.project(end));
-      }
-      ctx.strokeStyle=floor?'rgba(82,86,103,.105)':'rgba(255,255,255,.14)';
-      ctx.lineWidth=.85;ctx.stroke(lines);
-    }
-  }
+  project(p){return projectPerspective(p,this);}
   clipOccluders(ctx,occluders,box,n,offset){
     const blockers=[],inward=mul(n,-1);
     // A piece can cross a marker during a turn. Clip only what is in front of the plane.
@@ -335,11 +274,11 @@ export class CubeView{
     const cv=this.canvas,ctx=this.ctx,w=cv.clientWidth,hgt=cv.clientHeight;if(!w||!hgt)return;
     const d=Math.min(3,window.devicePixelRatio||1);
     if(cv.width!==Math.round(w*d)||cv.height!==Math.round(hgt*d)){cv.width=Math.round(w*d);cv.height=Math.round(hgt*d);}
-    this.width=w;this.height=hgt;this.scale=Math.min(w*.29,hgt*(w<420?.235:.250));
+    this.width=w;this.height=hgt;
     ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,hgt);
-    this.drawRoom(ctx);
+    drawSkybox(ctx,this);
     // Leave room around the extreme corners for their larger markers at every camera angle.
-    this.scale=Math.min(this.scale,hgt*.235);
+    this.scale=Math.min(w*.29,hgt*.235);
     let pose=this.state,motion=null,angle=0;
     if(this.animation){
       const a=this.animation,elapsed=performance.now()-a.start;

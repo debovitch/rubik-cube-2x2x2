@@ -1,12 +1,36 @@
 import {add,dot,mul,rotate} from './geometry.js';
 import {roundPath,tint} from './canvas.js';
 import {polygonCenter} from './polyhedral-puzzle.js';
+import {cubeHomeView,drawSkybox} from './skybox.js';
 
 function initialYaw(puzzle){
   if(puzzle.shape.faceTurns)return puzzle.size===2?-.40:.43;
   return puzzle.size===2?-.68:.72;
 }
 const light=[-.32,.78,.48];
+
+const metals={gold:['#dcaa48','#ffe5a0','#cc912e'],silver:['#acb6c2','#f4f6f8','#94a0ae']};
+function drawPyramids(ctx,puzzle,state,eye,project,front,hits){
+  const {axes,pyramids}=puzzle.shape;
+  for(const [vertex,facets] of pyramids.entries()){
+    const axis=axes[vertex];
+    if((dot(axis.point,eye)>0)!==front)continue;
+    const metal=metals[puzzle.vertexStatus(state,vertex)];
+    for(const facet of facets){
+      if(dot(facet.normal,eye)<=0)continue;
+      const points=facet.points.map(project),path=roundPath(points,.015);
+      const shade=.90+.14*dot(facet.normal,light);
+      if(metal){
+        const ys=points.map(p=>p[1]);
+        const gradient=ctx.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys)+.1);
+        metal.forEach((color,i)=>gradient.addColorStop(i/2,tint(color,shade)));
+        ctx.fillStyle=gradient;
+      }else ctx.fillStyle=tint(facet.color,shade);
+      ctx.fill(path);ctx.lineWidth=1;ctx.strokeStyle=metal?tint(metal[0],.60):'#403844';ctx.stroke(path);
+      hits.push({key:axis.key,path});
+    }
+  }
+}
 
 function render(canvas,puzzle,state,yaw,pitch,{labels=false,motion=null,lift=0}={}){
   const {shape}=puzzle;
@@ -20,11 +44,14 @@ function render(canvas,puzzle,state,yaw,pitch,{labels=false,motion=null,lift=0}=
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const right=[cy,0,-sy],up=[-sy*sp,cp,-cy*sp],eye=[sy*cp,sp,cy*cp];
+  if(labels && (shape.skybox || shape.room))drawSkybox(ctx,{width:w,height:h,eye,right,upVector:up},shape.room);
   const [fitWidth,fitHeight]=shape.previewFit??[.4,.4];
   const previewScale=Math.min(w*fitWidth,h*fitHeight);
-  const scale=labels?Math.min(w*.43,h*.42):previewScale;
+  const gameScale=shape.pyramids?Math.min(w*.38,h*.35):Math.min(w*.43,h*.42);
+  const scale=labels?gameScale:previewScale;
   const project=p=>[w/2+scale*dot(p,right),h*shape.centerY+scale*(shape.verticalOffset-lift-dot(p,up))];
   const hits=[];
+  if(labels && shape.pyramids)drawPyramids(ctx,puzzle,state,eye,project,false,hits);
   const sides=[[],[]];
   const axis=motion?.direction;
   const transform=p=>rotate(p,axis,motion.angle);
@@ -59,15 +86,24 @@ function render(canvas,puzzle,state,yaw,pitch,{labels=false,motion=null,lift=0}=
       ctx.strokeStyle='rgba(255,255,255,.32)'; ctx.lineWidth=.65; ctx.stroke(sticker);
       const control=puzzle.tiles[i].control;
       if(control>=0)hits.push({key:shape.axes[control].key,path:shell});
+      else if(labels && shape.pyramids){
+        hits.push({path:shell}); // The shell hides rear markers.
+        for(const [j,vertex] of shape.faces[puzzle.tiles[i].face].corners.entries()){
+          const corner=points[j];
+          const region=[corner,...[1,2].map(k=>add(mul(corner,.73),mul(points[(j+k)%3],.27)))];
+          hits.push({key:shape.axes[vertex].key,path:roundPath(region,0)});
+        }
+      }
     }
   }
   if(labels){
+    if(shape.pyramids)drawPyramids(ctx,puzzle,state,eye,project,true,hits);
     for(const v of shape.axes){
       if(!v.visibleFaces.some(i=>dot(shape.faces[i].normal,eye)>0))continue;
       const [x,y]=project(v.point);
       const dx=x-w/2,dy=y-project([0,0,0])[1],length=Math.hypot(dx,dy)||1;
-      const offset=shape.faceTurns?0:14;
-      const bx=x+dx/length*offset,by=y+dy/length*offset;
+      const offset=shape.pyramids?-23:shape.faceTurns?0:14;
+      const bx=x+dx/length*offset,by=y+(dx || dy?dy/length:1)*offset;
       const badge=new Path2D(); badge.arc(bx,by,11,0,Math.PI*2);
       ctx.fillStyle='#fffdf8'; ctx.fill(badge); ctx.lineWidth=1; ctx.strokeStyle='#b8adbd'; ctx.stroke(badge);
       ctx.fillStyle='#493d56'; ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -135,12 +171,18 @@ export class PolyhedronView{
       ctx.save(); ctx.resetTransform();
       const hit=this.hits.findLast(({path})=>ctx.isPointInPath(path,e.clientX-box.left,e.clientY-box.top));
       ctx.restore();
-      if(hit)this.onTurn(hit.key);
+      if(hit?.key)this.onTurn(hit.key);
     });
     canvas.addEventListener('lostpointercapture',()=>{this.drag=null;});
     canvas.addEventListener('pointercancel',()=>{this.drag=null;});
   }
-  center(){this.yaw=initialYaw(this.puzzle); this.pitch=this.puzzle.shape.pitch; this.draw();}
+  center(){
+    const {shape}=this.puzzle;
+    const home=shape.homeView??(shape.skybox?cubeHomeView:null);
+    this.yaw=home?.yaw??initialYaw(this.puzzle);
+    this.pitch=home?.pitch??shape.pitch;
+    this.draw();
+  }
   orbit(dx,dy){
     this.yaw-=dx; this.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,this.pitch+dy)); this.draw();
   }
@@ -162,7 +204,7 @@ export class PolyhedronView{
       const t=Math.min(1,(performance.now()-a.start)/a.duration);
       if(t===1){this.animation=null; a.finish();}
       else{
-        state=a.before; motion={...a,angle:(a.inverse?1:-1)*this.puzzle.shape.turnAngle*t*t*(3-2*t)};
+        state=a.before; motion={...a,angle:(a.inverse?1:-1)*a.turnAngle*t*t*(3-2*t)};
         this.frame=requestAnimationFrame(()=>this.draw());
       }
     }
