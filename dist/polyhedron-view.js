@@ -1,3 +1,4 @@
+import {TurnAnimation} from './turn-animation.js';
 import {add,dot,mul,rotate} from './geometry.js';
 import {roundPath,tint} from './canvas.js';
 import {polygonCenter} from './polyhedral-puzzle.js';
@@ -145,8 +146,9 @@ export function previewPolyhedron(canvas,puzzle){
   if(motion.matches && card.matches(':hover'))tilt(1);
 }
 
-export class PolyhedronView{
+export class PolyhedronView extends TurnAnimation{
   constructor(canvas,puzzle,onTurn){
+    super();
     this.canvas=canvas; this.puzzle=puzzle; this.onTurn=onTurn;
     this.state=puzzle.fresh(); this.center();
     new ResizeObserver(()=>this.draw()).observe(canvas);
@@ -187,27 +189,20 @@ export class PolyhedronView{
     this.yaw-=dx; this.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,this.pitch+dy)); this.draw();
   }
   show(state,before,move,duration=230){
-    this.animation?.finish();
-    this.animation=null; this.state=state;
-    if(!before || matchMedia('(prefers-reduced-motion: reduce)').matches){
-      this.draw(); return Promise.resolve();
-    }
-    return new Promise(finish=>{
-      this.animation={...this.puzzle.moves.get(move).pose,inverse:move.endsWith("'"),before,finish,start:performance.now(),duration}; this.draw();
-    });
+    const animate=before && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return this.showSteps(animate?[{before,move}]:[],state,duration);
   }
   draw(){
     cancelAnimationFrame(this.frame);
-    const a=this.animation;
-    let state=this.state,motion=null;
-    if(a){
-      const t=Math.min(1,(performance.now()-a.start)/a.duration);
-      if(t===1){this.animation=null; a.finish();}
-      else{
-        state=a.before; motion={...a,angle:(a.inverse?1:-1)*a.turnAngle*t*t*(3-2*t)};
-        this.frame=requestAnimationFrame(()=>this.draw());
-      }
+    const current=this.currentTurn();
+    const state=current?.state??this.state;
+    let motion=null;
+    if(current?.move){
+      const pose=this.puzzle.moves.get(current.move).pose;
+      const sign=current.move.endsWith("'")?1:-1;
+      motion={...pose,angle:sign*pose.turnAngle*current.fraction};
     }
+    if(this.animation)this.frame=requestAnimationFrame(()=>this.draw());
     this.hits=render(this.canvas,this.puzzle,state,this.yaw,this.pitch,{labels:true,motion});
   }
 }

@@ -1,8 +1,11 @@
+import './dev-navigation.js';
+import {mountCommands} from './command-ui.js?v=commands-3';
+import {maxMoves,commandLibrary} from './commands.js?v=commands-3';
 import * as cube from './cube.js';
 import {opposite,scrambleLength} from './moves.js';
-import {CubeView} from './view.js';
-import {PolyhedronView} from './polyhedron-view.js';
-import {mountGame} from './game-ui.js';
+import {CubeView} from './view.js?v=commands-3';
+import {PolyhedronView} from './polyhedron-view.js?v=commands-3';
+import {mountGame} from './game-ui.js?v=commands-3';
 import {catalogs} from './models.js';
 
 const el=id=>document.getElementById(id);
@@ -25,25 +28,37 @@ const controls=puzzle?Object.fromEntries(puzzle.shape.axes.map(a=>[a.key,a])):cu
 const depthPicker=el('layer-depth');
 const initialDepth=depthPicker?.value;
 const selectedDepth=()=>Number(depthPicker?.value??1);
+const library=commandLibrary(model,puzzle);
+const {notation,validName}=library;
 const powerLabels={1:'T',5:'T⁵',15:'T¹⁵'};
 const plainMove=m=>readMove(m,size)!==null;
 const validPower=p=>cubic && [1,5,15].includes(p);
 const powerEntry=e=>e && validPower(e.power) && Array.isArray(e.word) && e.word.length===3 && e.word.every(plainMove);
-const movesOf=e=>typeof e==='string'?[e]:Array.from({length:e.power},()=>e.word).flat();
+const commandEntry=e=>e && validName(e.name) && Array.isArray(e.moves) &&
+  e.moves.length>0 && e.moves.length<=maxMoves && e.moves.every(plainMove);
+const movesOf=e=>typeof e==='string'?[e]:e.moves??Array.from({length:e.power},()=>e.word).flat();
 const inverseMoves=moves=>[...moves].reverse().map(opposite);
-const entryLabel=e=>typeof e==='string'?e.replace("'",'′'):powerLabels[e.power];
+const entryLabel=e=>typeof e==='string'?e.replace("'",'′'):e.name?notation(e.name):powerLabels[e.power];
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const powerDuration=(power,reduced=reducedMotion())=>{
   const turnDuration=reduced?220:360;
   const speed=power===1?1:2;
   return 3*power*turnDuration/speed;
 };
+function durationOf(entry,reduced=reducedMotion()){
+  if(!entry.name)return powerDuration(entry.power,reduced);
+  return entry.moves.length*(reduced?220:360)/(entry.moves.length>3?2:1);
+}
+function validMotion({entry,duration}){
+  if(commandEntry(entry))return [durationOf(entry,true),durationOf(entry,false)].includes(duration);
+  return powerEntry(entry) && [660,1080,1100,1800,1980,3240,powerDuration(entry.power,true),powerDuration(entry.power,false)].includes(duration);
+}
 const blank=()=>({base:[],history:[],pending:[],motion:null,started:0,finished:0});
 function restore(){
   try{
     const g=JSON.parse(localStorage.getItem(storageKey));
     if(!g || !Array.isArray(g.base) || !g.base.every(plainMove) ||
-       !Array.isArray(g.history) || !g.history.every(e=>plainMove(e)||powerEntry(e)) ||
+       !Array.isArray(g.history) || !g.history.every(e=>plainMove(e)||powerEntry(e)||commandEntry(e)) ||
        ![g.started,g.finished].every(t=>Number.isFinite(t)&&t>=0))return blank();
     g.pending??=[];
     if(!Array.isArray(g.pending) || !g.pending.every(plainMove))return blank();
@@ -63,8 +78,8 @@ function restore(){
     }
     delete g.power;
     if(g.pending.length>scrambleLength)return blank();
-    if(g.motion && (!powerEntry(g.motion.entry) || typeof g.motion.undo!=='boolean' ||
-       !Number.isFinite(g.motion.start) || ![660,1080,1100,1800,1980,3240,powerDuration(g.motion.entry.power,true),powerDuration(g.motion.entry.power,false)].includes(g.motion.duration) || g.pending.length))return blank();
+    if(g.motion && (!validMotion(g.motion) || typeof g.motion.undo!=='boolean' ||
+       !Number.isFinite(g.motion.start) || g.pending.length))return blank();
     return g;
   }catch{return blank();}
 }
@@ -82,13 +97,13 @@ function formatTime(){
 function updateTime(){const time=formatTime();if(el('timer').textContent!==time)el('timer').textContent=time;}
 function refresh(){
   const phase=playback?(game.motion?'sequence':'mixing'):game.finished?'won':game.history.length?'play':game.base.length?'mixed':'ready';
-  const labels={sequence:game.motion?(game.motion.undo?'Annulation de ':'')+powerLabels[game.motion.entry.power]+' en cours':'',mixing:'Mélange en cours',won:solid+' résolu !',play:'En jeu',mixed:solid+' mélangé',ready:'Prêt à jouer'};
+  const labels={sequence:game.motion?(game.motion.undo?'Annulation de ':'')+entryLabel(game.motion.entry)+' en cours':'',mixing:'Mélange en cours',won:solid+' résolu !',play:'En jeu',mixed:solid+' mélangé',ready:'Prêt à jouer'};
   if(el('status').textContent!==labels[phase])el('status').textContent=labels[phase];
   el('status').dataset.phase=phase;
   el('count').textContent=game.history.length;el('undo').disabled=!!playback||!game.history.length;
-  for(const btn of document.querySelectorAll('#mix,#reset,.face-btn,[data-power]'))btn.disabled=!!playback;
-  for(const btn of document.querySelectorAll('[data-power]')){
-    btn.classList.toggle('running',game.motion?.entry.power===Number(btn.dataset.power));
+  for(const btn of document.querySelectorAll('#mix,#reset,.face-btn,[data-command],#manage-commands'))btn.disabled=!!playback;
+  for(const btn of document.querySelectorAll('[data-command]')){
+    btn.classList.toggle('running',game.motion?.entry.name===btn.dataset.command);
   }
   view.orbitOnly=!!playback;
   const history=el('history');
@@ -122,7 +137,7 @@ function undo(){
   startPlayerClock();
   if(!game.history.length)game.started=0;
   if(typeof entry!=='string'){
-    beginPower(entry,true);
+    beginSequence(entry,true);
     return;
   }
   const move=opposite(entry),before=state;
@@ -163,18 +178,17 @@ function mix(){
   game={...blank(),base:[...game.base,...game.history.flatMap(movesOf)],pending:sequence};
   animateMix();
 }
-function playPower(power){
+function playSequence(entry){
   if(playback)return;
-  const entry={power,word:['U',"F'","L'"].map(controlMove)};
   startPlayerClock();
   game.history.push(entry);
-  beginPower(entry,false);
+  beginSequence(entry,false);
 }
-function beginPower(entry,undo){
-  game.motion={entry,undo,start:Date.now(),duration:powerDuration(entry.power)};
-  animatePower(state);
+function beginSequence(entry,undo){
+  game.motion={entry,undo,start:Date.now(),duration:durationOf(entry)};
+  animateSequence(state);
 }
-async function animatePower(before){
+async function animateSequence(before){
   const motion=game.motion;
   const forward=movesOf(motion.entry),moves=motion.undo?inverseMoves(forward):forward;
   // On reload the model already includes the complete history operation.
@@ -270,7 +284,9 @@ for(const f of puzzle?Object.keys(controls):['U','L','F','R','B','D']){
   tile.append(toggle);
 }
 depthPicker?.addEventListener('change',()=>updateFaceButtons(view.controlFrame));
-for(const button of document.querySelectorAll('[data-power]'))button.onclick=()=>playPower(Number(button.dataset.power));
+mountCommands(el('custom-commands'),library,(name,moves)=>{
+  playSequence({name,moves:moves.map(controlMove)});
+});
 el('mix').onclick=mix;el('undo').onclick=undo;el('forward').onclick=()=>setDirection(false);el('reverse').onclick=()=>setDirection(true);el('view').onclick=()=>view.center();
 if(cubic)el('flip').onclick=()=>{view.setFlipped(!view.flipped);save();};
 el('reset').onclick=()=>{if(game.base.length||game.history.length)el('reset-dialog').showModal();else reset();};
@@ -288,7 +304,7 @@ document.addEventListener('keydown',e=>{
   if(dirs[e.key] && e.target!==depthPicker){e.preventDefault();view.orbit(...dirs[e.key]);}
 });
 setDirection(false);view.show(state);
-if(game.motion)animatePower();
+if(game.motion)animateSequence();
 else if(game.pending.length)animateMix();
 else refresh();
 setInterval(updateTime,250);

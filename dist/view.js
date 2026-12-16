@@ -1,3 +1,4 @@
+import {TurnAnimation} from './turn-animation.js';
 import {add,mul,dot,cross,rotate} from './geometry.js';
 import {tint,roundPath} from './canvas.js';
 import {faces,fresh,belongsAt,cornerTwistAtHome,readMove,moveName} from './cube.js';
@@ -121,8 +122,9 @@ function observerFrame(yaw,current){
   const quadrant=Math.round(heading/quarterTurn);
   return horizontalFrames[(quadrant%4+4)%4];
 }
-export class CubeView{
+export class CubeView extends TurnAnimation{
   constructor(canvas,onTurn,onFrameChange,flipped=false,size=2){
+    super();
     this.size=size;
     this.flipped=flipped;this.flipAngle=flipped?Math.PI:0;
     this.headingFrame=initialFrame;
@@ -141,22 +143,6 @@ export class CubeView{
   show(state,before,move,duration=205){
     const animate=before && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     return this.showSteps(animate?[{before,move}]:[],state,duration);
-  }
-  showSteps(steps,state,duration,{elapsed=0,travel=1,reduced=false,onStep}={}){
-    cancelAnimationFrame(this.frame);
-    this.animation?.complete();
-    this.animation=null;
-    this.state=state;
-    if(!steps.length || elapsed>=duration){
-      this.draw();
-      return Promise.resolve();
-    }
-    // One clock for the whole movement avoids accumulating a frame of delay at each turn.
-    const slot=duration/steps.length;
-    return new Promise(complete=>{
-      this.animation={steps,duration,slot,travel,reduced,onStep,index:-1,start:performance.now()-elapsed,complete};
-      this.draw();
-    });
   }
   center(){
     this.yaw=cubeHomeView.yaw;this.pitch=cubeHomeView.pitch;
@@ -279,24 +265,10 @@ export class CubeView{
     drawSkybox(ctx,this);
     // Leave room around the extreme corners for their larger markers at every camera angle.
     this.scale=Math.min(w*.29,hgt*.235);
-    let pose=this.state,motion=null,angle=0;
-    if(this.animation){
-      const a=this.animation,elapsed=performance.now()-a.start;
-      if(elapsed<a.duration){
-        const position=elapsed/a.slot;
-        const index=Math.min(a.steps.length-1,Math.floor(position));
-        const step=a.steps[index];
-        if(index!==a.index){a.index=index;a.onStep?.(index,step.move);}
-        const progress=a.reduced?1:Math.min(1,(position-index)/a.travel);
-        if(progress===1){
-          pose=a.steps[index+1]?.before??this.state;
-        }else{
-          pose=step.before;
-          motion=readMove(step.move,this.size);
-          angle=(motion.inverse?1:-1)*Math.PI/2*(progress*progress*(3-2*progress));
-        }
-      }else{this.animation=null;a.complete();}
-    }
+    const current=this.currentTurn();
+    const pose=current?.state??this.state;
+    const motion=current?.move?readMove(current.move,this.size):null;
+    const angle=motion?(motion.inverse?1:-1)*Math.PI/2*current.fraction:0;
     const surfaces=[],occluders=[],cuts=Array.from(this.hiddenFaces,f=>faces[f].n);
     const allLayersHidden=this.size===2 && cuts.some(n=>cuts.some(other=>dot(n,other)===-1));
     const pieceWidth=2/this.size;

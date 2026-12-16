@@ -41,11 +41,7 @@ export function mountGame(root,model,family,puzzle,catalog){
     <section class="controls card" aria-labelledby="cmd-title">
       <h2 id="cmd-title"><span class="icon-tile"><svg><use href="../icons.svg#icon-sliders"/></svg></span>Commandes</h2>
       <button class="primary" id="mix"><svg><use href="../icons.svg#icon-shuffle"/></svg>Mélanger ${subject}</button>
-      ${!cubic?'':`<div class="sequences" role="group" aria-label="Séquences de rotations">
-        <button data-power="1" title="Exécuter U F′ L′">T = U F′ L′</button>
-        <button data-power="5" title="Répéter U F′ L′ cinq fois">T⁵</button>
-        <button data-power="15" title="Répéter U F′ L′ quinze fois">T¹⁵</button>
-      </div>`}
+      <div id="custom-commands" role="group" aria-label="Séquences de rotations"></div>
       <div class="face-section"><h3>${vertexTurns?'Tourner un sommet':layerCount===1?'Tourner une face':'Tourner une couche'}</h3>
         ${layerPicker}
         <div class="direction" role="group" aria-label="Sens de rotation"><button id="forward" aria-pressed="true"><svg><use href="../icons.svg#icon-cw"/></svg>Horaire</button><button id="reverse" aria-pressed="false"><svg><use href="../icons.svg#icon-ccw"/></svg>Inverse</button></div>
@@ -61,6 +57,9 @@ export function mountGame(root,model,family,puzzle,catalog){
   <p>${model.guide}</p>
   ${puzzle?.shape.skybox?'<p>Les couleurs du décor indiquent la position des carrés dans le cuboctaèdre résolu. Le plafond jaune correspond à B et le sol blanc à E. Les murs orange, vert, rouge et bleu correspondent respectivement à A, C, D et F.</p>':''}
   ${cubic?cubeGuide(size):vertexPyramids?octahedronVertexGuide():vertexTurns?vertexGuide(puzzle,faceCount):faceTurnGuide(puzzle.shape,faceCount,layerCount)}
+  <h3>Séquences</h3>
+  <p>Dans <b>Créer ou gérer</b>, séparez les mouvements par des espaces. Reprenez la notation des boutons pour chaque couche. L’apostrophe inverse un mouvement ou une commande. Par exemple, créez P avec <b>T^5 ${cubic?'R':puzzle.rules.moveName(puzzle.shape.axes[0].key,1)}</b>, puis Q avec <b>P^2 T</b>. T⁵ et T¹⁵ répètent la commande initiale cinq et quinze fois.</p>
+  <p>Chaque bouton compte pour un seul coup, y compris pour l’annulation. ${cubic?'Les faces suivent votre orientation au moment de l’appui.':'Les lettres restent attachées au solide quand vous changez de vue.'} Les commandes sont enregistrées pour ce jeu dans ce navigateur. Elles ne sont pas modifiables. Si vous en supprimez une, les séquences qui l’appellent conservent ses rotations.</p>
   <button class="primary dialog-end">Jouer</button></dialog>
 <dialog id="reset-dialog"><div class="dialog-head"><h2>Réinitialiser ${subject}&nbsp;?</h2><button class="close" aria-label="Fermer"><svg><use href="../icons.svg#icon-close"/></svg></button></div>
   <p>Les faces retrouveront leurs couleurs de départ. Le temps et l’historique de cette partie seront effacés.</p><div class="dialog-actions"><button class="plain dialog-end">Continuer la partie</button><button class="primary" id="confirm-reset">Réinitialiser</button></div></dialog>`;
@@ -77,8 +76,6 @@ function cubeGuide(size){
   <p>Glissez une rangée du cube pour la tourner d’un quart de tour. Glissez sur le décor pour regarder le cube sous un autre angle.</p>
   <h3>Avec les commandes</h3>
   <p>${size>2?'Choisissez d’abord la couche à tourner. Le chiffre devant la lettre indique sa profondeur depuis la face choisie. Par exemple, <b>2R</b> tourne uniquement la deuxième couche en partant de la droite. Les boutons Cacher et Montrer agissent sur les faces extérieures. ':''}Choisissez <b>Horaire</b> ou <b>Inverse</b>, puis une face. Le sens se lit en regardant cette face de face. Les boutons L, F, R et B suivent votre position autour du cube. Leur couleur indique la face commandée dans le repère du cube résolu. U reste côté plafond et D côté sol, même en vue plongeante. <b>Retourner le cube</b> effectue un demi-tour autour de l’axe des faces verte et bleue. Le blanc de départ passe en U et le jaune en D. Appuyez de nouveau pour retrouver l’orientation initiale. L’historique note les coups dans le repère de départ.</p>
-  <h3>Séquences</h3>
-  <p>Sur les couches extérieures, T enchaîne U, F′ puis L′. T⁵ et T¹⁵ répètent ces trois coups cinq ou quinze fois. La séquence utilise votre orientation au moment de l’appui. Vous pouvez tourner autour du cube pendant son exécution. Dans T⁵ et T¹⁵, chaque quart de tour est deux fois plus rapide que dans T. T¹⁵ dure donc trois fois aussi longtemps que T⁵. Chaque appui ajoute un coup à l’historique. Annuler inverse tout le mouvement indiqué en dernier.</p>
   <h3>Au clavier</h3>
   <p>Les touches <kbd>U</kbd>, <kbd>R</kbd>, <kbd>F</kbd>, <kbd>D</kbd>, <kbd>L</kbd> et <kbd>B</kbd> suivent les mêmes directions que les boutons. Maintenez <kbd>Maj</kbd> pour inverser le sens sélectionné. Les flèches orientent la vue.</p>`;
 }
